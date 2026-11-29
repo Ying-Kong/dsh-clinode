@@ -7,6 +7,7 @@
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-informational.svg)](package.json)
 [![CI](https://github.com/Ying-Kong/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/Ying-Kong/dsh-clinode/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/dsh-clinode.svg)](https://www.npmjs.com/package/dsh-clinode)
 
 把 DSH 网页版的能力面在终端里重做一遍：一个 vim 式工作区，对话、工具调用、会话、文件树全在终端内。
 
