@@ -1,0 +1,66 @@
+{
+  "name": "dsh-clinode",
+  "version": "1.0.0",
+  "description": "A vim-style terminal workspace for DeepSeek Harness: chat, tool calls, sessions and files, in-process, plus a local token relay so a second process can watch a session live.",
+  "license": "AGPL-3.0-only",
+  "author": "dsh-clinode contributors",
+  "type": "module",
+  "main": "src/plugin.js",
+  "exports": {
+    ".": "./src/plugin.js",
+    "./bridge": "./src/bridge/plugin.js",
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "src",
+    "cordis.patch.yml",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": "^22.19 || >=24"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "tui",
+    "terminal",
+    "vim",
+    "agent"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/dsh-clinode/dsh-clinode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/dsh-clinode/dsh-clinode/issues"
+  },
+  "homepage": "https://github.com/dsh-clinode/dsh-clinode#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "test": "npm run test:unit && npm run test:stress",
+    "test:unit": "node test/paths.test.mjs && node test/keys.test.mjs && node test/rail.test.mjs && node test/render.test.mjs && node test/restore.test.mjs && node test/host.test.mjs && node test/bridge.test.mjs",
+    "test:paths": "node test/paths.test.mjs",
+    "test:keys": "node test/keys.test.mjs",
+    "test:rail": "node test/rail.test.mjs",
+    "test:render": "node test/render.test.mjs",
+    "test:restore": "node test/restore.test.mjs",
+    "test:host": "node test/host.test.mjs",
+    "test:bridge": "node test/bridge.test.mjs",
+    "test:boot": "node test/boot.test.mjs",
+    "test:stress": "node test/stress.test.mjs",
+    "preview": "node scripts/render-preview.mjs",
+    "preview:md": "node scripts/md-preview.mjs",
+    "dev:profile": "bash scripts/dev-profile.sh",
+    "prepublishOnly": "npm run test:unit"
+  }
+}

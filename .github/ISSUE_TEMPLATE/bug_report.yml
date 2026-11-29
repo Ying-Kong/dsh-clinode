@@ -1,0 +1,61 @@
+name: Bug 报告
+description: 报告一个可复现的问题
+labels: ['bug']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢报告。**安全漏洞请走 SECURITY.md 的私有渠道，不要在这里提交。**
+        提交日志前请检查是否含隐私内容。
+  - type: input
+    id: version
+    attributes:
+      label: dsh-clinode 版本
+      placeholder: 1.0.0（或 commit sha）
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: 环境
+      placeholder: Linux 6.x / Node 22.19 / dsh 0.2.x
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. dsh clinode
+        2. 按 ...
+        3. 看到 ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望行为
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: 实际行为
+      description: 如果崩溃，请贴出终端最后的输出；相关日志在 `$DSH_HOME/clinode/host.log`
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: 影响范围
+      options:
+        - 启动 / 安装
+        - 对话与工具调用
+        - 渲染与布局
+        - 键位与模式
+        - 会话恢复 / 只读
+        - 跨进程 relay
+        - 文件缓冲 / :w
+        - 其他
+    validations:
+      required: true

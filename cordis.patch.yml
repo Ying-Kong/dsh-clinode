@@ -1,0 +1,17 @@
+# The dsh-clinode bundle patch: the DSH Web surface rebuilt as a vim-style
+# terminal workspace, composed directly over dsh-base.
+#
+# No Host, no HTTP server, no Web runtime, no browser authentication: this
+# bundle runs the Agent, the Session store and the client state in the same
+# process as the terminal UI, so there is no transport layer to drift out of
+# date. Rows below either override a dsh-base row by id or insert the app.
+
+- insert:
+    # The workspace registry the file tree roots at. dsh-base leaves it out;
+    # dsh-web-app mounts it for the browser, and the terminal surface needs the
+    # same service in-process.
+    - id: workspace
+      name: '@deepseek-ai/dsh-workspace'
+
+    - id: clinode
+      name: dsh-clinode

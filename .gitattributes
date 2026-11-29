@@ -1,0 +1,16 @@
+* text=auto eol=lf
+
+*.js    text eol=lf
+*.mjs   text eol=lf
+*.json  text eol=lf
+*.yml   text eol=lf
+*.md    text eol=lf
+*.sh    text eol=lf
+
+*.png   binary
+*.jpg   binary
+*.gif   binary
+*.tgz   binary
+*.zst   binary
+
+LICENSE linguist-vendored

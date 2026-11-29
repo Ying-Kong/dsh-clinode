@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: test (node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        node: ['22', '24']
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+
+      # 零运行时依赖：不需要 npm ci。
+      - name: 检查写死的本地路径
+        run: node test/paths.test.mjs
+
+      - name: 单元测试
+        run: npm run test:unit
+
+      - name: 压力测试
+        run: npm run test:stress
+
+      - name: 打包清单
+        run: npm pack --dry-run
+
+  package:
+    name: package contents
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 包内不应含测试、文档或本地路径
+        run: |
+          npm pack --json > /tmp/pack.json
+          node -e '
+            const info = require("/tmp/pack.json")[0]
+            const names = info.files.map((f) => f.path)
+            const bad = names.filter((p) => /^(test|docs|scripts)\//.test(p))
+            if (bad.length > 0) {
+              console.error("不应打包的文件:", bad.join(", "))
+              process.exit(1)
+            }
+            const need = ["package.json", "cordis.patch.yml", "README.md", "LICENSE"]
+            const missing = need.filter((p) => !names.includes(p))
+            if (missing.length > 0) {
+              console.error("缺少文件:", missing.join(", "))
+              process.exit(1)
+            }
+            console.log(`包内 ${names.length} 个文件，符合预期`)
+          '
