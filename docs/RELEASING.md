@@ -14,6 +14,7 @@ npm pack --dry-run          # 只应包含 src/、README、LICENSE、cordis.patc
 同时确认：
 
 - `package.json` 的 `version` 与 `CHANGELOG.md` 的最新段落一致；
+- `package.json` 的 `license`、`LICENSE` 文件与 README 徽章/许可证段一致（当前为 MPL-2.0）；
 - `CHANGELOG.md` 已写清本次 `Added / Changed / Fixed / Removed`；
 - `SECURITY.md` 指向的 GitHub 私密报告入口可用；
 - README 的 CI 徽章指向真实仓库。

@@ -2,7 +2,7 @@
   "name": "dsh-clinode",
   "version": "1.0.0",
   "description": "A vim-style terminal workspace for DeepSeek Harness: chat, tool calls, sessions and files, in-process, plus a local token relay so a second process can watch a session live.",
-  "license": "AGPL-3.0-only",
+  "license": "MPL-2.0",
   "author": "dsh-clinode contributors",
   "type": "module",
   "main": "src/plugin.js",

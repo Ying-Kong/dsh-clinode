@@ -4,7 +4,7 @@
 
 **A vim-style terminal workspace for DeepSeek Harness** — chat, tool calls, sessions and files, in one process, with no browser and no HTTP.
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-informational.svg)](package.json)
 [![CI](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml)
 
@@ -156,9 +156,10 @@ npm run test:boot     # 真机启动检查（需要可用的 dsh 安装）
 
 ## 许可证
 
-**[AGPL-3.0-only](LICENSE)** — 强 copyleft，且覆盖网络使用：分发修改版或以服务形式提供修改版，
-都必须以同一许可证公开对应源码。
+**[MPL-2.0](LICENSE)** — 文件级 copyleft：分发修改过的 MPL 文件时，需要保持 MPL-2.0
+并公开对应源码；可以把本项目与其他许可证的代码组合成更大的作品（larger work），
+不要求整体开源。没有网络使用条款。
 
 Copyright (C) 2026 dsh-clinode contributors.
 
-如果你需要在闭源产品或与 AGPL 不兼容的许可证下使用本项目的代码，请联系维护者讨论另行授权。
+MPL-2.0 同时提供专利授权；商标权不随许可证授予。

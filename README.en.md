@@ -5,7 +5,7 @@
 **A vim-style terminal workspace for DeepSeek Harness** — chat, tool calls, sessions and
 files in one process, with no browser and no HTTP.
 
-[![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
+[![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-informational.svg)](package.json)
 [![CI](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml)
 
@@ -119,11 +119,11 @@ Tests: **all unit suites + 40,550 stress cases**, no third-party runtime depende
 
 ## License
 
-**[AGPL-3.0-only](LICENSE)** — strong copyleft, including network use: if you distribute a
-modified version or offer it as a service, you must publish the corresponding source under
-the same license.
+**[MPL-2.0](LICENSE)** — file-level copyleft: if you distribute modified MPL files, you must
+keep them under MPL-2.0 and make the corresponding source available. You may combine this
+project with code under other licenses in a larger work without licensing the whole work
+under MPL. There is no network-use clause.
 
 Copyright (C) 2026 dsh-clinode contributors.
 
-If you need to use this code in a closed-source product or under an AGPL-incompatible
-license, contact the maintainers to discuss a separate license.
+MPL-2.0 includes a patent grant; it does not grant trademark rights.

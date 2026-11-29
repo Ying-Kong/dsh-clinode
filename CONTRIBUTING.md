@@ -59,7 +59,7 @@ chore: 升级 CI 到 Node 24
 - 描述里写清**问题**与**做法**，附上复现步骤。
 - 确保 `npm run test:unit` 与 `npm run test:stress` 全绿。
 - 涉及界面布局的改动，附一张离屏预览或截图。
-- 不要修改 `LICENSE`；提交即表示你同意以 AGPL-3.0-only 授权你的贡献。
+- 不要修改 `LICENSE`；提交即表示你同意以 MPL-2.0 授权你的贡献（inbound=outbound）。
 - 发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 报告问题

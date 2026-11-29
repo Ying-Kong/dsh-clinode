@@ -27,8 +27,8 @@
 
 ### Changed
 
-- **许可证由 MIT 改为 AGPL-3.0-only**（强 copyleft，并覆盖网络使用）。
-  如需在闭源或不兼容许可证下使用，请联系维护者另行授权。
+- **许可证采用 MPL-2.0**（文件级 copyleft；允许与其他许可证的代码组合成 larger work；
+  无网络使用条款）。开发期曾短暂使用 MIT 与 AGPL-3.0-only，1.0.0 公开发布线以 MPL-2.0 为准。
 - 仓库改为标准开源结构：`src/`、`test/`、`scripts/`、`docs/`、`.github/`。
 - `tools/*-test.mjs` → `test/*.test.mjs`；预览与开发 profile 脚本移入 `scripts/`。
 - `HOWTO.md` → `docs/QUICKSTART.md`；`OPERATIONS.md` → `docs/OPERATIONS.md`；
