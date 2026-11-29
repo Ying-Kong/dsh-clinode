@@ -4,8 +4,8 @@ blank_issues_enabled: false
 
 contact_links:
   - name: 快速开始与按键顺序
-    url: https://github.com/dsh-clinode/dsh-clinode/blob/main/docs/QUICKSTART.md
+    url: https://github.com/Ying-Kong/dsh-clinode/blob/main/docs/QUICKSTART.md
     about: 安装、启动、模式和键位
   - name: 私密报告安全漏洞
-    url: https://github.com/dsh-clinode/dsh-clinode/security/advisories/new
+    url: https://github.com/Ying-Kong/dsh-clinode/security/advisories/new
     about: 请不要用公开 issue 报告漏洞

@@ -22,7 +22,7 @@ npm pack --dry-run          # 只应包含 src/、README、LICENSE、cordis.patc
 ## 1. 首次建立远端（只需一次）
 
 ```bash
-git remote add origin git@github.com:dsh-clinode/dsh-clinode.git
+git remote add origin git@github.com:Ying-Kong/dsh-clinode.git
 git push -u origin main
 ```
 

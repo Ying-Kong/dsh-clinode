@@ -38,12 +38,12 @@
   ],
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/dsh-clinode/dsh-clinode.git"
+    "url": "git+https://github.com/Ying-Kong/dsh-clinode.git"
   },
   "bugs": {
-    "url": "https://github.com/dsh-clinode/dsh-clinode/issues"
+    "url": "https://github.com/Ying-Kong/dsh-clinode/issues"
   },
-  "homepage": "https://github.com/dsh-clinode/dsh-clinode#readme",
+  "homepage": "https://github.com/Ying-Kong/dsh-clinode#readme",
   "publishConfig": {
     "access": "public"
   },

@@ -7,7 +7,7 @@ files in one process, with no browser and no HTTP.
 
 [![License: MPL-2.0](https://img.shields.io/badge/license-MPL--2.0-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-informational.svg)](package.json)
-[![CI](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml)
+[![CI](https://github.com/Ying-Kong/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/Ying-Kong/dsh-clinode/actions/workflows/ci.yml)
 
 dsh-clinode re-creates the surface of the DSH web app inside a terminal: a vim-style
 workspace where the transcript, tool calls, sessions and the file tree live in one
