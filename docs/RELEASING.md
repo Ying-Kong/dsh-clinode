@@ -61,8 +61,19 @@ git tag -a v1.0.0 -m "dsh-clinode 1.0.0"
 git push origin v1.0.0
 ```
 
-然后到 npmjs.com → `dsh-clinode` → **Staged versions**，用 2FA **Approve**。
-批准前 `npm view dsh-clinode` 仍是 404；批准后：
+然后到 npmjs.com 右上角头像 → **Staged Packages**
+（直接打开 <https://www.npmjs.com/staged-packages>），找到 `dsh-clinode` 的 `1.0.0`，
+点 **Approve** 并用 2FA 确认。
+
+命令行等价操作（会提示 OTP）：
+
+```bash
+npm login
+npx npm@12 stage list
+npx npm@12 stage approve <stage-id>
+```
+
+批准前 `npm view dsh-clinode` 仍是 `0.0.0-stage`；批准后：
 
 ```bash
 npm view dsh-clinode version dist.tarball dist.integrity
