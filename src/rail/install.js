@@ -225,6 +225,13 @@ export function installRail(WorkspaceClass, options = {}) {
     }
     state.instance = this
     state.notice = ''
+    // A pending approval outranks the sidebar: close it and let the decision
+    // through. Without this, y/a/n are swallowed by the rail (railCommand has no
+    // mapping for them) and Esc only closes the rail, leaving the request stuck.
+    if (this.approval !== null) {
+      state.active = false
+      return originalKeys.call(this, key, intents)
+    }
     // Quitting is never the rail's business.
     if (key === '\x03') return originalKeys.call(this, key, intents)
 

@@ -47,6 +47,13 @@
 - `src/rail/plugin.js`（遗留别名行；侧栏自内部版本 1.1.0 起由 `src/plugin.js` 通过
   `src/rail/mount.js` 自行挂载），及其预览脚本 `tools/rail-preview.mjs`。
 
+### Fixed
+
+- **审批按键在任意模式下优先**：此前 `y` / `a` / `n` 只在 NORMAL 模式生效，发完消息仍处于
+  INSERT 时会被写入输入框，审批请求一直挂起，下一次回车还会把 `y` / `a` 当成消息发出去；
+  侧栏打开时这组键也会被侧栏吞掉。现在 `y` / `a` / `n` / `Esc` 在 INSERT、NORMAL 与侧栏
+  打开时都由审批先处理；`Esc` 取消审批但不退出 INSERT。新增 `keys` / `rail` 回归用例。
+
 ---
 
 ## 内部版本时间线（未公开发布）

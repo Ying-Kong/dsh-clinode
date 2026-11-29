@@ -689,14 +689,13 @@ export class Workspace {
     this.notice = ''
     // A modal owns the keyboard while it is open, including Esc.
     if (this.panel !== null) return this.handlePanelKey(key, intents)
+    // A pending approval outranks the mode. It used to be handled only inside
+    // handleNormalKey, so after sending a message (INSERT) `y`/`a` were typed
+    // into the draft, the request stayed pending, and Enter sent the answer
+    // characters as a message. The decision now happens before any mode sees the
+    // key, in every mode, and in the rail wrapper too.
+    if (this.approval !== null) return this.handleApprovalKey(key, intents)
     if (key === '\x1b') {
-      // Esc answers a pending approval first: it cancels the request.
-      if (this.approval !== null) {
-        const pending = this.approval
-        this.approval = null
-        intents?.answerApproval?.('cancelled', pending)
-        return null
-      }
       // Esc closes the overlay before it means "back to NORMAL".
       if (this.picker !== null) {
         this.picker = null
@@ -741,24 +740,33 @@ export class Workspace {
     return null
   }
 
+  /**
+   * Route one key while a decision is pending.
+   *
+   * `a` answers once *and* remembers the tool: the host has no "always"
+   * outcome, so the remembering is the plugin's own policy and stays visible
+   * in the status line. Esc cancels without leaving INSERT — the dialog says
+   * "Esc 取消", and the user asked for a decision, not a mode change.
+   * @param {string} key - decoded key.
+   * @param {object} intents - plugin callbacks.
+   * @returns {null} always handled here.
+   */
+  handleApprovalKey(key, intents) {
+    const request = this.approval?.request ?? {}
+    const tool = String(request.toolName ?? request.tool ?? '')
+    const outcome = key === 'y' || key === 'a'
+      ? 'allowed-once'
+      : key === 'n' ? 'rejected' : key === '\x1b' ? 'cancelled' : null
+    if (outcome === null) return null
+    const pending = this.approval
+    this.approval = null
+    if (key === 'a' && tool !== '') intents?.allowTool?.(tool, pending)
+    intents?.answerApproval?.(outcome, pending)
+    return null
+  }
+
   handleNormalKey(key, intents) {
     if (this.picker !== null) return this.handlePickerKey(key, intents)
-    if (this.approval !== null) {
-      // A pending approval owns the keyboard: nothing else may run first.
-      // `a` answers once *and* remembers the tool, which is the only shape the
-      // host allows: ApprovalOutcome has no "always", so the remembering is the
-      // plugin's own policy and has to stay visible in the status line.
-      const tool = String(this.approval.request?.toolName ?? this.approval.request?.tool ?? '')
-      const outcome = key === 'y' || key === 'a'
-        ? 'allowed-once'
-        : key === 'n' ? 'rejected' : key === '\x1b' ? 'cancelled' : null
-      if (outcome === null) return null
-      const pending = this.approval
-      this.approval = null
-      if (key === 'a' && tool !== '') intents.allowTool?.(tool, pending)
-      intents.answerApproval?.(outcome, pending)
-      return null
-    }
     if (this.buffer !== null && key !== ':') return this.handleBufferKey(key, intents)
     if (key === '\x03') {
       // Raw mode swallows SIGINT, so the shell has to honour Ctrl-C itself.

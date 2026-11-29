@@ -791,6 +791,39 @@ test('a pending approval owns the keyboard', () => {
   assert.equal(workspace.mode, 'NORMAL', ': must not open the command line')
 })
 
+test('approval keys work from INSERT and never touch the draft', () => {
+  // The live regression: after sending a message the mode is INSERT, approval
+  // arrives, and y/a used to be typed into the draft while the request stayed
+  // pending — the next Enter sent "y"/"a" as a chat message.
+  for (const [key, expected] of [['y', 'allowed-once'], ['a', 'allowed-once'], ['n', 'rejected'], ['\x1b', 'cancelled']]) {
+    const { workspace } = withApproval()
+    workspace.mode = 'INSERT'
+    workspace.input = 'draft'
+    const calls = []
+    workspace.handleKey(key, {
+      allowTool: (tool) => calls.push(`allow:${tool}`),
+      answerApproval: (outcome) => calls.push(outcome),
+    })
+    assert.equal(workspace.approval, null, `${key} must settle the request`)
+    assert.equal(workspace.input, 'draft', `${key} must not reach the draft`)
+    assert.equal(workspace.mode, 'INSERT', `${key} must not change the mode here`)
+    assert.equal(calls.at(-1), expected)
+    if (key === 'a') assert.equal(calls[0], 'allow:bash')
+    if (key !== 'a') assert.ok(!calls.some((call) => call.startsWith('allow:')), `${key} must not touch the allowlist`)
+  }
+})
+
+test('an unrelated key is swallowed while approval is pending', () => {
+  const { workspace } = withApproval()
+  workspace.mode = 'INSERT'
+  workspace.input = 'draft'
+  const calls = []
+  workspace.handleKey('x', { answerApproval: (outcome) => calls.push(outcome) })
+  assert.deepEqual(calls, [])
+  assert.equal(workspace.approval !== null, true)
+  assert.equal(workspace.input, 'draft')
+})
+
 test('the status line announces the pending decision', () => {
   const { workspace } = withApproval()
   const frame = workspace.render({ columns: 100, rows: 24 })

@@ -460,6 +460,44 @@ await test('a record that already has a title is not asked about again', async (
   assert.deepEqual([...new Set(asked)], ['untitled'])
 })
 
+await test('a pending approval outranks the open rail', async () => {
+  const local = installRail(Workspace, {
+    loadData: async () => ({ workspaces, sessions, cwd: '/proj/alpha' }),
+    reroot: async () => '/proj/alpha',
+  })
+  await refresh()
+  const workspace = makeWorkspace()
+  reopen(workspace)
+  assert.equal(state.active, true)
+  const answered = []
+  workspace.approval = { request: { toolName: 'bash' }, resolve: (outcome) => answered.push(outcome) }
+  workspace.mode = 'INSERT'
+  workspace.input = 'draft'
+  workspace.handleKey('y', { answerApproval: (outcome) => answered.push(outcome) })
+  assert.equal(state.active, false, 'the rail closes so the dialog can take the key')
+  assert.equal(workspace.approval, null)
+  assert.deepEqual(answered, ['allowed-once'])
+  assert.equal(workspace.input, 'draft', 'y never reaches the draft')
+  local()
+})
+
+await test('Esc resolves the approval instead of only closing the rail', async () => {
+  const local = installRail(Workspace, {
+    loadData: async () => ({ workspaces, sessions, cwd: '/proj/alpha' }),
+    reroot: async () => '/proj/alpha',
+  })
+  await refresh()
+  const workspace = makeWorkspace()
+  reopen(workspace)
+  const answered = []
+  workspace.approval = { request: { toolName: 'bash' }, resolve: (outcome) => answered.push(outcome) }
+  workspace.handleKey('\x1b', { answerApproval: (outcome) => answered.push(outcome) })
+  assert.equal(state.active, false)
+  assert.equal(workspace.approval, null)
+  assert.deepEqual(answered, ['cancelled'])
+  local()
+})
+
 await test('a slow corpus does not block the list, and titles fill in afterwards', async () => {
   // Re-install with a deliberately slow title service, the way a 62-session
   // real corpus behaves: ~167ms per folded title.
