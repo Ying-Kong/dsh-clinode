@@ -38,23 +38,75 @@ git push origin v1.0.0
 
 标签是 npm 发布与 GitHub Release 的唯一锚点；不要在发布后移动它。
 
-## 3. 发布到 npm
+## 3. 发布到 npm（2026 规则）
 
-手动：
+2026 年起，**bypass-2FA granular access token 不能直接 `npm publish`**（会返回 403）。
+自动化只有两条路：
+
+- **staged publishing**：CI 用 token 把版本放进暂存队列，维护者在 npmjs.com 用 2FA 批准；
+- **Trusted Publishing（OIDC）**：GitHub Actions 直接发布，不需要长期 token（推荐长期使用）。
+
+### 3.1 首次发布（本仓库当前做法：staged）
+
+`.github/workflows/release.yml` 会：
+
+1. 安装 **npm 12**（`npm stage` 子命令要求）；
+2. 跑测试与打包检查；
+3. `npm stage publish --access public`（使用仓库 Secret `NPM_TOKEN`，只 stage，不直接发布）。
+
+推送标签后：
 
 ```bash
-npm publish --access public
+git tag -a v1.0.0 -m "dsh-clinode 1.0.0"
+git push origin v1.0.0
 ```
 
-或推送标签后由 [`.github/workflows/release.yml`](../.github/workflows/release.yml)
-自动发布：仓库 Secrets 里配置 `NPM_TOKEN`（Automation 类型），并确认 workflow 的
-`id-token: write` 权限未被组织策略关闭（provenance 需要它）。
-
-发布后检查：
+然后到 npmjs.com → `dsh-clinode` → **Staged versions**，用 2FA **Approve**。
+批准前 `npm view dsh-clinode` 仍是 404；批准后：
 
 ```bash
 npm view dsh-clinode version dist.tarball dist.integrity
 ```
+
+### 3.2 首次发布后：切到 Trusted Publishing（推荐）
+
+包创建后，在 npmjs.com → 包 → **Settings → Trusted Publisher**：
+
+| 字段 | 值 |
+| --- | --- |
+| Provider | GitHub Actions |
+| Organization or user | `Ying-Kong` |
+| Repository | `dsh-clinode` |
+| Workflow filename | `release.yml` |
+| Allowed actions | 勾选 **`npm publish`**（以及 `npm dist-tag`，如需要） |
+
+然后把 `release.yml` 的发布步骤从：
+
+```yaml
+run: npm stage publish --access public
+env:
+  NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+```
+
+改回：
+
+```yaml
+run: npm publish
+```
+
+并删除 `NPM_TOKEN` Secret。之后每次推 `v*` 标签都由 OIDC 直接发布，provenance 自动生成。
+
+### 3.3 手动直接发布（可选，仅维护者）
+
+在本地终端交互式执行：
+
+```bash
+npm login
+npm publish --access public
+```
+
+2FA 会提示输入 OTP；**不要**用 bypass-2FA granular token 手动 publish（同样会被 403 拒绝）。
+手动发布成功后不要再推同一个标签，否则 workflow 会报版本已存在。
 
 ## 4. GitHub Release
 

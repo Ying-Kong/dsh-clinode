@@ -21,6 +21,10 @@ jobs:
           node-version: '24'
           registry-url: 'https://registry.npmjs.org'
 
+      # staged publishing 需要 npm 12；GitHub 自带的是 11.x
+      - name: 安装 npm 12（staged publishing）
+        run: npm install --global npm@12
+
       - name: 单元测试
         run: npm run test:unit
 
@@ -30,7 +34,14 @@ jobs:
       - name: 打包清单
         run: npm pack --dry-run
 
-      - name: 发布（provenance）
-        run: npm publish --access public --provenance
+      # 2026 起 bypass-2FA granular token 不能直接 npm publish（会 403）。
+      # 自动化只能 stage：版本进入暂存队列，由维护者在 npmjs.com 用 2FA 批准。
+      - name: 暂存发布（staged）
+        run: npm stage publish --access public
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+
+      - name: 提示下一步
+        run: |
+          echo "版本已暂存。请到 https://www.npmjs.com/package/dsh-clinode 的 Staged versions" >> "$GITHUB_STEP_SUMMARY"
+          echo "用 2FA 批准后才会公开；之后配置 Trusted Publishing，把本步骤改回 npm publish（OIDC）。" >> "$GITHUB_STEP_SUMMARY"
