@@ -2,8 +2,10 @@
 
 ## 报告漏洞
 
-**请不要开公开 issue。** 用 GitHub 的私有安全公告（Security → Advisories → Report a vulnerability），
-或直接发邮件给维护者（在仓库主页可见）。请包含：
+**请不要开公开 issue。** 请使用 GitHub 的私有漏洞报告
+（Security → Advisories → Report a vulnerability）。这是本项目支持的唯一报告渠道；
+仓库与包里不公开维护者邮箱。如果无法使用该入口，请开一个**不含任何细节**的 issue
+请求私下渠道，维护者会回复后续联系方式。报告请包含：
 
 - 受影响的版本 / 提交；
 - 复现步骤或最小 PoC；

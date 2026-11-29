@@ -1,9 +1,12 @@
 # dsh-clinode
 
+[English](README.en.md) · 中文
+
 **A vim-style terminal workspace for DeepSeek Harness** — chat, tool calls, sessions and files, in one process, with no browser and no HTTP.
 
 [![License: AGPL-3.0-only](https://img.shields.io/badge/license-AGPL--3.0--only-blue.svg)](LICENSE)
 [![Node](https://img.shields.io/badge/node-%5E22.19%20%7C%7C%20%3E%3D24-informational.svg)](package.json)
+[![CI](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml/badge.svg)](https://github.com/dsh-clinode/dsh-clinode/actions/workflows/ci.yml)
 
 把 DSH 网页版的能力面在终端里重做一遍：一个 vim 式工作区，对话、工具调用、会话、文件树全在终端内。
 
@@ -23,6 +26,7 @@ Agent、Session 存储与 UI 跑在**同一个进程**里——没有 Host、没
 | 附件 | `:attach <路径>` 把图片或文件加入下一条消息，发送前上传，上传失败不发送 |
 | 输入 | 括号粘贴（多行不截断）、输入框按需长高、键位可配置 |
 | 复制 | `y` 经 OSC 52 把选中条目推到终端剪贴板 |
+| 审批 | 弹窗出现时 `y` / `a` / `n` / `Esc` 在**任意模式**下优先，不会被写进草稿；`Esc` 取消但不退出当前模式 |
 | 管道 | `git diff \| dsh clinode` 预填进输入框，`Enter` 才发送 |
 | 会话 | `:session` 列表、`:grep` 跨会话检索、`:replay` 按轮重放、退出后恢复标签 |
 | 多标签 | 每个标签一个 Workspace + 一个 Conversation，后台轮次继续写自己的记录 |
@@ -58,6 +62,9 @@ dsh clinode                       # 打开工作区
 dsh clinode --help                # 启动器帮助；注意 `dsh --profile clinode --help` 会把 --help 交给 app
 git diff | dsh clinode            # 把 diff 预填进输入框
 ```
+
+> 审批弹窗出现时键盘归审批：`y` 允许一次、`a` 本会话允许、`n` 拒绝、`Esc` 取消。
+> 这组键优先于 INSERT 输入与侧栏，不会被写进草稿。
 
 首次进入是 **NORMAL** 模式，底部状态栏随模式变化，`:help` 列出全部命令。
 

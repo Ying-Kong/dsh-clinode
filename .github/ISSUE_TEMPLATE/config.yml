@@ -1,3 +1,11 @@
 # 只在没有现成模板时允许开空白 issue。
 # 安全漏洞请走 SECURITY.md（GitHub 会在 Security 标签页自动展示）。
 blank_issues_enabled: false
+
+contact_links:
+  - name: 快速开始与按键顺序
+    url: https://github.com/dsh-clinode/dsh-clinode/blob/main/docs/QUICKSTART.md
+    about: 安装、启动、模式和键位
+  - name: 私密报告安全漏洞
+    url: https://github.com/dsh-clinode/dsh-clinode/security/advisories/new
+    about: 请不要用公开 issue 报告漏洞

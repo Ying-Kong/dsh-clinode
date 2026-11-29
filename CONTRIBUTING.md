@@ -29,14 +29,16 @@ DSH_HOME=$PWD/.dev/home dsh clinode
 ## 测试
 
 ```bash
-npm run test:unit     # 1075 项断言：按键状态机、侧栏、排版、恢复、宿主边界、relay 协议
+npm run test:unit     # 按键状态机、侧栏、排版、恢复、宿主边界、relay 协议（断言数见每套输出）
 npm run test:stress   # 40,550 个属性与模糊用例（固定种子，可用 node test/stress.test.mjs <seed> 复现）
 npm test              # 以上全部
 ```
 
 - 修 bug 请先补一个会失败的用例，再修。
 - 新增渲染行为时，用 `npm run preview` 看一眼离屏帧——终端抓屏不可靠。
-- `test/boot.test.mjs` 需要真实 `dsh`，CI 之外手动跑。
+- `test/boot.test.mjs` 需要真实 `dsh`，CI 之外手动跑（`npm run test:boot`）。
+- 审批相关改动必须覆盖两种状态：**INSERT + 审批** 与 **侧栏打开 + 审批**
+  （`test/keys.test.mjs`、`test/rail.test.mjs`），断言按键不进入草稿、审批状态被消解。
 
 ## 提交信息
 
@@ -58,6 +60,7 @@ chore: 升级 CI 到 Node 24
 - 确保 `npm run test:unit` 与 `npm run test:stress` 全绿。
 - 涉及界面布局的改动，附一张离屏预览或截图。
 - 不要修改 `LICENSE`；提交即表示你同意以 AGPL-3.0-only 授权你的贡献。
+- 发布流程见 [docs/RELEASING.md](docs/RELEASING.md)。
 
 ## 报告问题
 
