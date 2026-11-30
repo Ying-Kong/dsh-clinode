@@ -1,7 +1,7 @@
 {
   "name": "dsh-clinode",
   "version": "1.0.1",
-  "description": "A vim-style terminal workspace for DeepSeek Harness: chat, tool calls, sessions and files, in-process, plus a local token relay so a second process can watch a session live.",
+  "description": "A vim-style terminal workspace for DeepSeek Harness (DSH): in-process chat, tool calls, sessions and files, plus a local relay for read-only live viewing. Linux/SSH first.",
   "license": "MPL-2.0",
   "author": "dsh-clinode contributors",
   "type": "module",
@@ -31,10 +31,15 @@
     "dsh",
     "dsh-plugin",
     "deepseek-harness",
+    "deepseek",
     "tui",
     "terminal",
+    "terminal-ui",
     "vim",
-    "agent"
+    "agent",
+    "agent-ui",
+    "ssh",
+    "session-manager"
   ],
   "repository": {
     "type": "git",

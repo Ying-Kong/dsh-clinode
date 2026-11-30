@@ -73,7 +73,7 @@ npx npm@12 stage list
 npx npm@12 stage approve <stage-id>
 ```
 
-批准前 `npm view dsh-clinode` 仍是 `0.0.0-stage`；批准后：
+批准前 `npm view dsh-clinode` 仍是上一个公开版本（当前 `1.0.0`）；批准后：
 
 ```bash
 npm view dsh-clinode version dist.tarball dist.integrity
@@ -119,17 +119,52 @@ npm publish --access public
 2FA 会提示输入 OTP；**不要**用 bypass-2FA granular token 手动 publish（同样会被 403 拒绝）。
 手动发布成功后不要再推同一个标签，否则 workflow 会报版本已存在。
 
-## 4. GitHub Release
+## 4. GitHub About 与 Release
 
-1. Releases → Draft a new release；
-2. 选择 `v1.0.1` 标签；
-3. 从 `CHANGELOG.md` 复制 `1.0.1` 段作为说明；
-4. 可附上 `npm pack` 产物的 shasum 与大小。
+**About 描述**（Repository → About → Edit）：
+
+```text
+A vim-style terminal workspace for DeepSeek Harness — in-process chat, tool calls,
+sessions and files, plus a local relay for read-only live viewing. Linux/SSH first.
+```
+
+Homepage：`https://github.com/Ying-Kong/dsh-clinode#readme`
+
+Topics：
+
+```text
+dsh, dsh-plugin, deepseek-harness, deepseek, tui, terminal, terminal-ui, vim,
+agent, agent-ui, ssh, session-manager
+```
+
+用 `gh` 一次设置（需要已登录，且有 `administration` 权限）：
+
+```bash
+gh repo edit Ying-Kong/dsh-clinode \
+  --description "A vim-style terminal workspace for DeepSeek Harness — in-process chat, tool calls, sessions and files, plus a local relay for read-only live viewing. Linux/SSH first." \
+  --homepage "https://github.com/Ying-Kong/dsh-clinode#readme" \
+  --add-topic dsh --add-topic dsh-plugin --add-topic deepseek-harness \
+  --add-topic deepseek --add-topic tui --add-topic terminal \
+  --add-topic terminal-ui --add-topic vim --add-topic agent \
+  --add-topic agent-ui --add-topic ssh --add-topic session-manager
+```
+
+**Release**：用 `docs/RELEASES/1.0.1.md` 作为说明，而不是只把 tag 点成 release：
+
+```bash
+gh release create v1.0.1 \
+  --title "dsh-clinode 1.0.1" \
+  --notes-file docs/RELEASES/1.0.1.md \
+  --verify-tag
+```
+
+没有 `gh` 登录态时，在网页 Releases → Draft a new release 选择 `v1.0.1`，
+把 `docs/RELEASES/1.0.1.md` 粘进去即可。GitHub 的 tag 页面不等于带说明的 Release。
 
 ## 5. 发布后验证（换一台干净环境）
 
 ```bash
-dsh plugin --profile clinode add dsh-clinode@1.0.0
+dsh plugin --profile clinode add dsh-clinode@1.0.1
 dsh clinode
 ```
 
@@ -139,7 +174,7 @@ dsh clinode
 
 npm 不允许覆盖已发布版本：
 
-- 发现严重问题：`npm deprecate dsh-clinode@1.0.0 "原因"`，修复后发 `1.0.1`；
+- 发现严重问题：`npm deprecate dsh-clinode@1.0.0 "原因"`，修复后发 `1.0.2`；
 - GitHub Release 可以编辑说明或标记为 pre-release，但不要删除标签；
 - 本地安装回滚：把 profile 的依赖改回上一个 tgz 或上一个版本号，再 `dsh plugin add`。
 
@@ -154,6 +189,7 @@ npm 不允许覆盖已发布版本：
 | remote 与徽章链接指向真实仓库 | [ ] |
 | `v1.0.1` 标签已推送 | [ ] |
 | npm 已发布且 `npm view` 可见 | [ ] |
-| GitHub Release 已创建 | [ ] |
+| GitHub About / topics 已设置 | [ ] |
+| GitHub Release 已创建（使用 `docs/RELEASES/1.0.1.md`） | [ ] |
 | 干净环境安装并冒烟 | [ ] |
 | 安全报告入口可用 | [ ] |
