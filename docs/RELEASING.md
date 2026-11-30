@@ -73,7 +73,7 @@ npx npm@12 stage list
 npx npm@12 stage approve <stage-id>
 ```
 
-批准前 `npm view dsh-clinode` 仍是上一个公开版本（当前 `1.0.0`）；批准后：
+批准前 `npm view dsh-clinode` 仍是上一个公开版本（本次为 `1.0.0`，以实际上一版为准）；批准后：
 
 ```bash
 npm view dsh-clinode version dist.tarball dist.integrity
