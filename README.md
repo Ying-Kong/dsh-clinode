@@ -43,7 +43,7 @@ dsh plugin --profile clinode add dsh-clinode
 
 # 2) 从本地 tgz
 npm pack --pack-destination .dist
-dsh plugin --profile clinode add .dist/dsh-clinode-1.0.0.tgz
+dsh plugin --profile clinode add .dist/dsh-clinode-1.0.1.tgz
 
 # 3) 开发（源码改动立即生效，写入沙箱 profile）
 npm run dev:profile
@@ -128,7 +128,7 @@ src/term/         宽度计算、raw 输入与粘贴、备用屏 diff、OSC 52�
 src/rail/         WORKSPACES→SESSIONS 侧栏（原型补丁挂载，不改 workspace.js）
 src/dsh/          与会话服务对接：conversation、回放、持久化、失败归类、自检
 src/bridge/       本地 Unix socket relay：长度前缀帧、环形缓冲、慢消费者丢弃、断线重连
-test/             9 套测试（1075 项断言 + 路径守卫 + 40,550 个压力用例）
+test/             10 套测试（1,114 项断言 + 路径守卫 + 40,550 个压力用例）
 scripts/          离屏预览、开发 profile
 docs/             操作手册、快速上手、设计取舍记录
 ```
@@ -141,7 +141,7 @@ docs/             操作手册、快速上手、设计取舍记录
 ## 开发
 
 ```bash
-npm run test:unit     # keys / rail / render / restore / host / bridge
+npm run test:unit     # sanitize / keys / rail / render / restore / host / bridge
 npm run test:stress   # 40,550 个属性与模糊用例（固定种子）
 npm test              # 以上全部
 npm run preview       # 离屏渲染一帧，检查布局

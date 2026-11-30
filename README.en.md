@@ -46,7 +46,7 @@ dsh plugin --profile clinode add dsh-clinode
 
 # 2) from a local tarball
 npm pack --pack-destination .dist
-dsh plugin --profile clinode add .dist/dsh-clinode-1.0.0.tgz
+dsh plugin --profile clinode add .dist/dsh-clinode-1.0.1.tgz
 
 # 3) development (source edits take effect immediately)
 npm run dev:profile
@@ -116,7 +116,7 @@ Modal keys (`i`, `:`, `Enter`, `Esc`, `Ctrl-C`) are fixed.
 - [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
 - Bug reports and feature requests use the GitHub issue templates.
 
-Tests: **all unit suites + 40,550 stress cases**, no third-party runtime dependency.
+Tests: **1,114 assertions (unit + boot) + 40,550 stress cases**, no third-party runtime dependency.
 
 ## License
 

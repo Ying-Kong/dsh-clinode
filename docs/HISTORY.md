@@ -298,7 +298,7 @@ npm publish --access public               # 1.0.0 正式版，直接发 latest
 npm view dsh-clinode dist-tags            # 确认 latest 指到 1.0.0
 ```
 
-`prepublishOnly` 会先跑 1082 个手写用例 + 40,550 个压力用例，挂了就不发。
+`prepublishOnly` 只跑 `test:unit`（1,107 项）；stress 在 CI/release 里另跑。
 发布后安装改用 registry 规格：
 
 ```bash
@@ -344,7 +344,7 @@ alias dsh-cli='dsh clinode'
 ## 工具
 
 ```bash
-npm test                        # 八套：1082 项 + 40,550 个压力用例
+npm test                        # 八套单测：1,107 项 + 40,550 个压力用例
 node test/keys.test.mjs        # 75 个模态/布局/按键/粘贴/复制测试
 node test/rail.test.mjs        # 36 个侧栏测试（含"关闭侧栏帧逐字节不变"）
 node test/render.test.mjs      # 53 个排版/Markdown/工具块/会话回放测试

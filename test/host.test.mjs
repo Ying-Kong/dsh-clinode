@@ -68,6 +68,28 @@ test('the source does not reference removed helpers', () => {
   }
 })
 
+test('per-tab state is not a process-global variable again', () => {
+  passed += 1
+  assert.ok(!/let staged =/.test(source), 'staged attachments are tab state')
+  passed += 1
+  assert.ok(!/const autoApproved =/.test(source), 'the allowlist is tab state')
+  passed += 1
+  assert.ok(source.includes('tab.staged'), 'attachments are read from the tab')
+  passed += 1
+  assert.ok(source.includes('tab.autoApproved'), 'the allowlist is read from the tab')
+})
+
+test('async send/switch cannot late-bind the active conversation', () => {
+  passed += 1
+  assert.ok(source.includes('const conv = tab.conversation'), 'send captures its conversation')
+  passed += 1
+  assert.ok(source.includes('conv.send(text, parts)'), 'send uses the captured conversation')
+  passed += 1
+  assert.ok(source.includes('const seq = (tab.sendSeq += 1)'), 'a stale failure cannot clear a newer send')
+  passed += 1
+  assert.ok(source.includes('tab.identity = undefined'), 'a model switch resets identity')
+})
+
 
 // ── model routing ────────────────────────────────────────────────────────────
 const routes = [

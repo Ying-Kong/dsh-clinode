@@ -67,6 +67,9 @@
 ```
 
 - `Workspace` 是**纯状态机**：无定时器、无 I/O、不做节流；同样的状态 + 同样的尺寸必然得到同一帧。
+- 模型回答、工具输出、文件名、文件内容、会话标题和设置字段都是不可信文本，进入帧之前一律经过
+  `src/term/sanitize.js`：ESC/OSC/DCS、C0/C1 控制字节被剥离，`\r` 丢弃，tab 按显示列展开。
+  Markdown 的 SGR 在清洗之后由本插件生成，因此帧里的颜色都是自己的。
 - 布局：顶栏 1 行 + 主体 `rows - 2 - inputRows` + 输入区 + 状态行；
   左栏宽 `clamp(22, 46, ⌊columns × 0.32⌋)`，右栏是 **panel → buffer → picker → chat 四选一插槽**。
 - 折行不在 `ui/markdown.js` 里做，而由 `term/width.js` 的 `wrapAnsi` 按**显示宽度**处理。
@@ -84,10 +87,13 @@
 | `approval` | 待决的审批请求 `{ request, resolve }` |
 | `readOnly` / `bridge` | 会话被其他进程占用时的只读视图与 relay 状态 |
 | `mode` | `NORMAL` / `INSERT` / `COMMAND` |
+| `tab.staged` / `tab.autoApproved` | 附件与 `a` 白名单属于标签，不属于进程 |
 
 ## 6. 按键路由
 
 - `plugin.js` 先拦截**标签级**按键（`Ctrl-N` / `Ctrl-P`），它们不进模态，任何弹窗都吞不掉。
+- 待决审批优先于所有模态、panel、picker、buffer 和侧栏；`render()` 把审批框画在右侧面板之上，
+  不允许编辑器把安全决策挡住。
 - 其余交给 `workspace.handleKey(key, intents)`；`intents` 是 `plugin.js` 定义的一张**意图表**，
   是所有副作用（会话、文件、设置）的唯一入口。
 - `ui/` 只产出意图，不直接调宿主服务；单键处理异常被 try/catch 兜住并写 `host.log`。
@@ -139,6 +145,7 @@
 - `stdout` 被接管：任何非 painter 的写入都进隔离缓冲，不会撕开已绘制的帧。
 - 退出、崩溃、`SIGINT`/`SIGTERM`、乃至任意 `process.exit` 都必须恢复备用屏与 raw mode。
 - 剪贴板走 OSC 52，按 UTF-8 字节裁到 100 KiB（终端普遍有上限）。
+- 所有不可信文本在进入帧之前经过 `sanitize.js`；只允许本插件自己生成的 SGR。
 
 ## 11. 失败处理
 
@@ -158,6 +165,7 @@
 | `src/plugin.js` | 装配、标签、意图表、渲染调度、崩溃与信号处理 |
 | `src/config.js` | 唯一配置文件的解析与校验（键位 + 布局） |
 | `src/term/width.js` | ANSI 感知的宽度、截断、折行 |
+| `src/term/sanitize.js` | 剥离 ESC/OSC/DCS 与控制字节，展开 tab，保证不可信文本不能指挥终端 |
 | `src/term/input.js` `keys.js` | 跨 chunk 的按键/粘贴解码 |
 | `src/term/screen.js` | 备用屏、raw mode、脏行 diff、光标 |
 | `src/term/stdout.js` | stdout 隔离与回读 |

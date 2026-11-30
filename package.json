@@ -1,6 +1,6 @@
 {
   "name": "dsh-clinode",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "A vim-style terminal workspace for DeepSeek Harness: chat, tool calls, sessions and files, in-process, plus a local token relay so a second process can watch a session live.",
   "license": "MPL-2.0",
   "author": "dsh-clinode contributors",
@@ -49,8 +49,9 @@
   },
   "scripts": {
     "test": "npm run test:unit && npm run test:stress",
-    "test:unit": "node test/paths.test.mjs && node test/keys.test.mjs && node test/rail.test.mjs && node test/render.test.mjs && node test/restore.test.mjs && node test/host.test.mjs && node test/bridge.test.mjs",
+    "test:unit": "node test/paths.test.mjs && node test/sanitize.test.mjs && node test/keys.test.mjs && node test/rail.test.mjs && node test/render.test.mjs && node test/restore.test.mjs && node test/host.test.mjs && node test/bridge.test.mjs",
     "test:paths": "node test/paths.test.mjs",
+    "test:sanitize": "node test/sanitize.test.mjs",
     "test:keys": "node test/keys.test.mjs",
     "test:rail": "node test/rail.test.mjs",
     "test:render": "node test/render.test.mjs",

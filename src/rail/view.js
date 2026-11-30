@@ -9,6 +9,7 @@
  */
 
 import { ansiEnd, codeWidth, pad, truncate } from '../term/width.js'
+import { sanitizeLine } from '../term/sanitize.js'
 
 /**
  * Split a composed frame row into the left pane and everything from the
@@ -72,7 +73,7 @@ export function renderRows({ items = [], cursor = 0, width = 30, height = 10, lo
   rows.push(pad(title, width))
 
   if (loading === true) rows.push(pad('  载入中…', width))
-  else if (error !== '') rows.push(pad(`  ${truncate(error, Math.max(4, width - 4))}`, width))
+  else if (error !== '') rows.push(pad(`  ${truncate(sanitizeLine(error), Math.max(4, width - 4))}`, width))
   else if (items.length === 0) rows.push(pad('  (没有工作区)', width))
 
   for (const [index, item] of items.entries()) {
@@ -82,12 +83,12 @@ export function renderRows({ items = [], cursor = 0, width = 30, height = 10, lo
     if (item.kind === 'workspace') {
       const folded = item.group.expanded === true ? '▾' : '▸'
       const here = item.group.current === true ? ' *' : ''
-      const text = `${marker}${folded} ${item.group.title}${here}`
+      const text = `${marker}${folded} ${sanitizeLine(item.group.title)}${here}`
       rows.push(pad(truncate(text, width), width))
       continue
     }
     const live = item.session.live === true ? '●' : '·'
-    const text = `${marker}    ${live} ${item.session.title}`
+    const text = `${marker}    ${live} ${sanitizeLine(item.session.title)}`
     rows.push(pad(truncate(text, width), width))
   }
 

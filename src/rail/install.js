@@ -18,6 +18,7 @@
 
 import { treeWidth } from '../ui/workspace.js'
 import { pad, truncate } from '../term/width.js'
+import { sanitizeLine } from '../term/sanitize.js'
 import { buildGroups, flatten } from './model.js'
 import { clampCursor, railCommand } from './keys.js'
 import { renderRows, splitCells } from './view.js'
@@ -199,14 +200,16 @@ export function installRail(WorkspaceClass, options = {}) {
     // not work. Overwriting it made every error invisible while the sidebar was
     // open — which is the default view.
     const own = typeof this.notice === 'string' ? this.notice : ''
-    if (own === '') {
+    // The approval hint on the status line is a safety signal: do not replace
+    // it with the rail's key hints while a decision is pending.
+    if (own === '' && this.approval === null) {
       // The rail owns the last row, but ownership must not hide a tag that says
       // the session is read-only: a viewer who cannot send needs to see why.
       const tags = []
       if (this.readOnly !== null) tags.push(this.bridge === 'connected' ? '只读·跟随' : '只读')
       const status = state.notice !== '' ? `RAIL · ${state.notice}` : HINT
       const suffix = tags.length === 0 ? '' : `  ${tags.join(' ')}`
-      lines[statusIndex] = truncate(`${status}${suffix}`, size.columns)
+      lines[statusIndex] = truncate(sanitizeLine(`${status}${suffix}`), size.columns)
     }
     return { lines, cursor: frame.cursor }
   }

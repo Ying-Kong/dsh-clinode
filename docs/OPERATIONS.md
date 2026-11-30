@@ -1,6 +1,6 @@
 # dsh-clinode 操作手册
 
-> 版本 `1.0.0` · Node `^22.19 || >=24` · MPL-2.0
+> 版本 `1.0.1` · Node `^22.19 || >=24` · MPL-2.0
 > 项目定位与安装：看仓库根目录的 **[README.md](../README.md)**。
 > 本文件是"怎么用"的单一入口；设计取舍与踩坑记录在 **[HISTORY.md](HISTORY.md)**。
 
@@ -315,14 +315,15 @@ stdin 有数据且不是终端时，内容会被**预填进输入框**（默认�
 ## 9. 测试与预览
 
 ```bash
-npm test             # 八套：1082 项 + 40,550 个压力用例
-npm run test:keys    # 75 项：模态状态机、按键、布局、文件缓冲、失败分类
-npm run test:rail    # 34 项：侧栏模型/视图/键位，含"关闭侧栏帧逐字节不变"
+npm test             # 八套单测：1,107 项 + 40,550 个压力用例
+npm run test:sanitize # 18 项：终端转义清洗、CJK/emoji/tab/CRLF 与审批浮层
+npm run test:keys    # 77 项：模态状态机、按键、布局、文件缓冲、失败分类
+npm run test:rail    # 38 项：侧栏模型/视图/键位，含"关闭侧栏帧逐字节不变"
 npm run test:render  # 53 项：宽度/CJK/ANSI、Markdown、表格、回放、路由分组
-npm run test:restore # 27 项：事件映射、标签身份、锁占用分类
+npm run test:restore # 29 项：事件映射、标签身份、锁占用分类
 npm run test:bridge  # 830 项：桥协议、环、背压、续传、端到端与跨进程
 npm run test:boot    # 7 项：真机启动装配、首帧、套接字权限、二次实例
-npm run test:host    # 52 项（含意图表静态检查）：模型路由、自检、配置、剪贴板、日志落盘、管道、stdout 隔离
+npm run test:host    # 62 项（含意图表静态检查）：模型路由、自检、配置、剪贴板、日志落盘、管道、stdout 隔离
 npm run test:stress  # 40,550 个属性/模糊/压力用例（固定种子，可传参复现）
 ```
 
@@ -350,13 +351,13 @@ npm_config_cache=$PWD/.npm-cache npm pack --pack-destination .dist
 
 ```bash
 # 1) 版本与文件名一致
-node -e "console.log(require('./package.json').version)"    # 0.1.0-alpha.2
+node -e "console.log(require('./package.json').version)"    # 1.0.1
 
-# 2) 源码全部进包（当前 20 个 js + 4 个根文件 = 24 个）
-tar tzf .dist/dsh-clinode-1.0.0.tgz | grep -c '^package/src/'
+# 2) 源码全部进包（当前 35 个 js + 5 个根文件 = 40 个）
+tar tzf .dist/dsh-clinode-1.0.1.tgz | grep -c '^package/src/'
 
 # 3) 包内 import 自洽（解包后 import 每个模块）
-TMP=$(mktemp -d); tar xzf .dist/dsh-clinode-1.0.0.tgz -C "$TMP"
+TMP=$(mktemp -d); tar xzf .dist/dsh-clinode-1.0.1.tgz -C "$TMP"
 diff -r src "$TMP/package/src" && echo "包=源码"
 ```
 
@@ -368,7 +369,7 @@ npm publish --access public --tag alpha    # 预发布不占 latest
 npm view dsh-clinode dist-tags             # 确认 alpha 指向新版本
 ```
 
-`prepublishOnly` 已经绑定 `npm test`，测试不过发不出去。
+`prepublishOnly` 绑定的是 `test:unit`（1,107 项）；stress 与 boot 在 CI/release 里单独跑。
 **改完源码必须重新 pack**——`0.1.0-alpha.1` 就是"源码改了、包没重打"的现场。
 
 ---
@@ -409,7 +410,7 @@ npm view dsh-clinode dist-tags             # 确认 alpha 指向新版本
 4. **失败必须可见**：静默失败与"正在工作"看起来一样，所以每轮失败都要落到对话栏。
 5. **宿主只在一个地方碰**：`src/dsh/conversation.js` 是唯一接触 Agent/Session 的模块，
    服务接口变了只改这里。
-6. **改完跑**：`npm test`（146 项）→ 需要发布再 `npm pack` 自检。
+6. **改完跑**：`npm test`（1,107 项 + 40,550 压力用例）→ 需要发布再 `npm pack` 自检。
 7. **离屏验证**：TUI 抓屏不可靠，布局问题用 `scripts/render-preview.mjs` 看。
 
 ## 让网页版发布（B 的另一半）
@@ -418,7 +419,7 @@ npm view dsh-clinode dist-tags             # 确认 alpha 指向新版本
 
 ```bash
 # 1) 把包加进 web profile（只加依赖，不改 bundles）
-dsh plugin --profile web add <repo>/.dist/dsh-clinode-1.0.0.tgz
+dsh plugin --profile web add <repo>/.dist/dsh-clinode-1.0.1.tgz
 
 # 2) 在 ~/.dsh/profiles/web/cordis.patch.yml 追加一行插入
 #    - insert:

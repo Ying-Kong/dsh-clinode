@@ -11,6 +11,7 @@
  */
 
 import { RESET, pad, padStart, stringWidth, truncate } from '../term/width.js'
+import { sanitizeLine } from '../term/sanitize.js'
 
 const C = {
   dim: '\x1b[90m',
@@ -154,20 +155,20 @@ export class SettingsPanel {
       const row = this.rows[top + index]
       if (row === undefined) break
       const selected = top + index === this.cursor
-      const label = `${row.ns}.${row.label}`
+      const label = sanitizeLine(`${row.ns}.${row.label}`)
       const room = Math.max(12, width - LABEL - 6)
-      const value = truncate(valueText(row), room, '…')
-      const kind = row.kind === 'boolean' ? '' : `${C.dim} ${row.kind}${RESET}`
+      const value = truncate(sanitizeLine(valueText(row)), room, '…')
+      const kind = row.kind === 'boolean' ? '' : `${C.dim} ${sanitizeLine(row.kind)}${RESET}`
       const line = `${pad(truncate(label, LABEL, '…'), LABEL)}${padStart(value, room)}${kind}`
       out.push(`${selected ? `${C.cyan}❯${RESET}` : ' '}${line}`)
     }
 
     if (this.editing !== null) {
       const draft = this.editing
-      out.push(`${C.yellow}编辑 ${draft.row.label}${RESET}${C.dim}（Enter 保存 · Esc 取消）${RESET}`)
-      out.push(`${C.bold}>${RESET} ${truncate(draft.text, Math.max(8, width - 2), '…')}`)
+      out.push(`${C.yellow}编辑 ${sanitizeLine(draft.row.label)}${RESET}${C.dim}（Enter 保存 · Esc 取消）${RESET}`)
+      out.push(`${C.bold}>${RESET} ${truncate(sanitizeLine(draft.text), Math.max(8, width - 2), '…')}`)
     } else if (this.notice !== '') {
-      out.push(`${C.dim}${truncate(this.notice, width, '…')}${RESET}`)
+      out.push(`${C.dim}${truncate(sanitizeLine(this.notice), width, '…')}${RESET}`)
     } else {
       out.push(`${C.dim}写入会落到当前 profile 的 cordis patch（revision 不符会拒绝）。${RESET}`)
     }

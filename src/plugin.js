@@ -89,20 +89,12 @@ export async function apply(ctx) {
   const llm = ctx.get('llm')
   const settings = ctx.get('settings')
 
-  /** Files staged for the next message, in attach order. */
-  let staged = []
-
-  /** Tools auto-allowed for the rest of this process (`a` in the approval box). */
-  const autoApproved = new Set()
-
-  /**
-   * Sessions another process owns, learned from a failed resume.
-   *
-   * The host does not expose "who holds this lock", so the only reliable signal
-   * is a resume attempt; remembering the answer keeps the session picker from
-   * inviting the user into the same wall twice.
-   */
+  // Attachments and approval allowlists belong to a tab, not to the process:
+  // staging a file in one tab and sending it from another was a cross-session
+  // leak. Both live on the tab record created by openTab().
   const busySessions = new Set()
+  // `busySessions` above is deliberately shared: a write lock is host-wide, so
+  // one tab learning "another process owns this id" is useful to every tab.
 
   // One config file, read once: bindings and layout only. The mode grammar
   // (i / : / Enter / Esc / Ctrl-C) is not configurable on purpose.
@@ -224,11 +216,11 @@ export async function apply(ctx) {
     },
     onApproval: (request, resolve) => {
       const tool = String(request?.toolName ?? request?.tool ?? '')
-      // A tool the user answered `a` for is auto-allowed for this process. The
-      // host has no "always" outcome, so the answer each time is still
-      // `allowed-once`; the remembering is ours, and it is visible in the
-      // status line and `:auto`.
-      if (tool !== '' && autoApproved.has(tool)) {
+      // A tool the user answered `a` for is auto-allowed for *this tab's*
+      // conversation. The host has no "always" outcome, so the answer each time
+      // is still `allowed-once`; the remembering is ours, and it is visible in
+      // the status line and `:auto`.
+      if (tool !== '' && tab.autoApproved.has(tool)) {
         resolve('allowed-once')
         ws.push('system', `· 自动允许 ${tool}（本会话白名单；:auto 查看）`)
         scheduleRender()
@@ -369,7 +361,18 @@ export async function apply(ctx) {
     const ws = new Workspace({ cwd: '', model: workspace.model, keys: config.keys, maxInputRows: config.maxInputRows })
     // `identity` is the session this tab *means*, independent of whether a live
     // agent exists right now. A failed resume must not overwrite it.
-    const tab = { id: tabs.length + 1, ws, conversation: null, identity: undefined }
+    // Attachments, the `a` allowlist and the policy cursor are tab state: a
+    // file staged here must never be sent from another tab.
+    const tab = {
+      id: tabs.length + 1,
+      ws,
+      conversation: null,
+      identity: undefined,
+      staged: [],
+      autoApproved: new Set(),
+      policyIndex: 0,
+      sendSeq: 0,
+    }
     tab.conversation = openConversation(ctx, handlersFor(ws, tab))
     tabs.push(tab)
     // Fire and forget: a slow directory listing must not block Ctrl-N.
@@ -598,7 +601,6 @@ export async function apply(ctx) {
 
   // ApprovalPolicy is exactly 'ask' | 'never'; anything else throws.
   const POLICIES = ['ask', 'never']
-  let policyIndex = 0
 
   const intents = {
     quit: () => void finish(0),
@@ -609,40 +611,51 @@ export async function apply(ctx) {
         scheduleRender()
         return
       }
+      const tab = tabs[active]
+      const ws = tab.ws
       stageFile(path)
         .then((file) => {
-          staged.push(file)
-          workspace.attachments = staged.map((item) => `${item.name} ${humanSize(item.size)}`)
-          workspace.notice = `已加入 ${file.name}（${humanSize(file.size)}），发送时上传`
+          if (!tabs.includes(tab)) return
+          tab.staged.push(file)
+          ws.attachments = tab.staged.map((item) => `${item.name} ${humanSize(item.size)}`)
+          ws.notice = `已加入 ${file.name}（${humanSize(file.size)}），发送时上传`
           scheduleRender()
         })
         .catch((error) => {
-          workspace.notice = `附件失败：${error?.message ?? String(error)}`
+          if (!tabs.includes(tab)) return
+          ws.notice = `附件失败：${error?.message ?? String(error)}`
           scheduleRender()
         })
     },
     listAttachments: () => {
-      if (staged.length === 0) workspace.push('system', '没有待发送的附件')
+      const tab = tabs[active]
+      if (tab === undefined) return
+      if (tab.staged.length === 0) workspace.push('system', '没有待发送的附件')
       else {
-        workspace.push('system', `待发送附件（${String(staged.length)}）：`)
-        staged.forEach((file, index) => {
+        workspace.push('system', `待发送附件（${String(tab.staged.length)}）：`)
+        tab.staged.forEach((file, index) => {
           workspace.push('system', `${String(index + 1)}. ${file.name}  ${humanSize(file.size)}  ${file.path}`)
         })
       }
       scheduleRender()
     },
     dropAttachments: (index) => {
-      if (index === '') staged = []
+      const tab = tabs[active]
+      if (tab === undefined) return
+      if (index === '') tab.staged = []
       else {
         const at = Number(index) - 1
-        if (Number.isInteger(at) && at >= 0 && at < staged.length) staged.splice(at, 1)
+        if (Number.isInteger(at) && at >= 0 && at < tab.staged.length) tab.staged.splice(at, 1)
       }
-      workspace.attachments = staged.map((item) => `${item.name} ${humanSize(item.size)}`)
-      workspace.notice = staged.length === 0 ? '附件已清空' : `剩余 ${String(staged.length)} 个附件`
+      workspace.attachments = tab.staged.map((item) => `${item.name} ${humanSize(item.size)}`)
+      workspace.notice = tab.staged.length === 0 ? '附件已清空' : `剩余 ${String(tab.staged.length)} 个附件`
       scheduleRender()
     },
     /** `:model` lists the routes; `:model <model>` / `:model <provider>/<model>` switches. */
     model: (arg) => {
+      const tab = tabs[active]
+      const ws = tab?.ws ?? workspace
+      const conv = tab?.conversation ?? conversation
       const listing = async () => {
         const providers = []
         for (const provider of llm.listProviders()) {
@@ -660,48 +673,74 @@ export async function apply(ctx) {
       if (arg === '') {
         listing()
           .then((providers) => {
-            workspace.push('system', `当前模型：${workspace.model === '' ? '(未定)' : workspace.model}`)
-            workspace.push('system', `可用路由：\n${providers.join('\n')}`)
-            workspace.push('system', '切换：:model <模型> 或 :model <路由>/<模型>（会开启新会话，旧会话可用 :session 找回）')
+            ws.push('system', `当前模型：${ws.model === '' ? '(未定)' : ws.model}`)
+            ws.push('system', `可用路由：\n${providers.join('\n')}`)
+            ws.push('system', '切换：:model <模型> 或 :model <路由>/<模型>（会开启新会话，旧会话可用 :session 找回）')
             scheduleRender()
           })
           .catch((error) => {
-            workspace.notice = `读取模型失败：${error?.message ?? String(error)}`
+            ws.notice = `读取模型失败：${error?.message ?? String(error)}`
             scheduleRender()
           })
         return
       }
-      conversation
+      conv
         .setModel(arg)
         .then((picked) => {
-          workspace.model = `${picked.provider}/${picked.model}`
-          workspace.push('system', `已切到 ${picked.provider} / ${picked.model}，下一轮启用（新会话）`)
+          if (tab === undefined || !tabs.includes(tab)) return
+          ws.model = `${picked.provider}/${picked.model}`
+          // `setModel` drops the live Agent, so the next send starts a *new*
+          // session. Keeping the old identity/transcript here made the tab
+          // remember the old id while the user was looking at a new (empty)
+          // conversation — the exact orphan this project exists to prevent.
+          tab.identity = undefined
+          tab.autoApproved.clear()
+          tab.policyIndex = 0
+          ws.autoApproved = []
+          stopFollow(tab)
+          ws.readOnly = null
+          ws.chat = []
+          ws.chatCursor = 0
+          ws.scroll = 0
+          ws.find = null
+          ws.push('system', `已切到 ${picked.provider} / ${picked.model}，下一轮启用（新会话；旧会话可用 :session 找回）`)
+          persist()
           scheduleRender()
         })
         .catch((error) => {
           // The route is resolved before the live agent is dropped, so a bad
           // name leaves the current conversation untouched — say that.
-          workspace.notice = `未切换，当前会话保留：${error?.message ?? String(error)}`
+          if (tab === undefined || !tabs.includes(tab)) return
+          ws.notice = `未切换，当前会话保留：${error?.message ?? String(error)}`
           scheduleRender()
         })
     },
     /** Start over: fresh Agent, fresh Session, empty transcript. */
     newSession: () => {
-      conversation
+      const tab = tabs[active]
+      const ws = tab?.ws ?? workspace
+      const conv = tab?.conversation ?? conversation
+      conv
         .restart()
         .then(() => {
-          const tab = tabs[active]
-          if (tab !== undefined) tab.identity = undefined
+          if (tab === undefined || !tabs.includes(tab)) return
+          tab.identity = undefined
+          tab.autoApproved.clear()
+          tab.policyIndex = 0
           stopFollow(tab)
-          workspace.readOnly = null
-          workspace.chat = []
-          workspace.chatCursor = 0
-          workspace.scroll = 0
-          workspace.push('system', '新会话已开始（旧会话可用 :session 找回）')
+          ws.autoApproved = []
+          ws.readOnly = null
+          ws.chat = []
+          ws.chatCursor = 0
+          ws.scroll = 0
+          ws.find = null
+          ws.push('system', '新会话已开始（旧会话可用 :session 找回）')
+          persist()
           scheduleRender()
         })
         .catch((error) => {
-          workspace.notice = `新会话失败：${error?.message ?? String(error)}`
+          if (tab === undefined || !tabs.includes(tab)) return
+          ws.notice = `新会话失败：${error?.message ?? String(error)}`
           scheduleRender()
         })
     },
@@ -954,6 +993,19 @@ export async function apply(ctx) {
         return
       }
       const [closed] = tabs.splice(active, 1)
+      // A closed tab must stop following the relay and must not leave the
+      // host's approval waterfall waiting forever.
+      stopFollow(closed)
+      if (closed.ws.approval !== null) {
+        const pending = closed.ws.approval
+        closed.ws.approval = null
+        try {
+          pending.resolve('cancelled')
+        } catch {
+          // The request may already be settled.
+        }
+      }
+      closed.staged = []
       void closed.conversation.dispose().catch(() => {})
       activate(Math.min(active, tabs.length - 1))
       persist()
@@ -1023,26 +1075,30 @@ export async function apply(ctx) {
       workspace.push('system', outcome === 'allowed-once' ? '· 已允许一次' : outcome === 'rejected' ? '· 已拒绝' : '· 已取消')
       scheduleRender()
     },
-    /** Remember one tool for the rest of the session (`a` in the approval box). */
+    /** Remember one tool for this tab's conversation (`a` in the approval box). */
     allowTool: (tool, pending) => {
       const name = String(tool ?? '')
       if (name === '') return
-      autoApproved.add(name)
-      workspace.autoApproved = [...autoApproved]
-      workspace.push('system', `· 本会话内自动允许 ${name}（:auto 查看，:auto clear 清除）`)
+      const tab = tabs[active]
+      if (tab === undefined) return
+      tab.autoApproved.add(name)
+      tab.ws.autoApproved = [...tab.autoApproved]
+      tab.ws.push('system', `· 本会话内自动允许 ${name}（:auto 查看，:auto clear 清除）`)
       scheduleRender()
       return pending
     },
     /** `:auto` lists the session allowlist; `:auto clear` empties it. */
     listAutoAllow: (arg) => {
+      const tab = tabs[active]
+      if (tab === undefined) return
       if (arg === 'clear' || arg === 'off') {
-        autoApproved.clear()
-        workspace.autoApproved = []
-        workspace.push('system', '· 已清除本会话的自动允许名单')
-      } else if (autoApproved.size === 0) {
-        workspace.push('system', '本会话没有自动允许的工具（审批弹窗里按 a 可加入）')
+        tab.autoApproved.clear()
+        tab.ws.autoApproved = []
+        tab.ws.push('system', '· 已清除本会话的自动允许名单')
+      } else if (tab.autoApproved.size === 0) {
+        tab.ws.push('system', '本会话没有自动允许的工具（审批弹窗里按 a 可加入）')
       } else {
-        workspace.push('system', `本会话自动允许：${[...autoApproved].join(', ')}（:auto clear 清除）`)
+        tab.ws.push('system', `本会话自动允许：${[...tab.autoApproved].join(', ')}（:auto clear 清除）`)
       }
       scheduleRender()
     },
@@ -1177,56 +1233,84 @@ export async function apply(ctx) {
       scheduleRender()
     },
     cyclePolicy: (arg = '') => {
+      const tab = tabs[active]
+      if (tab === undefined) return
       // `:policy ask` / `:policy never` set it outright; bare `:policy` cycles.
+      // The cursor is per tab: each tab has its own Agent/policy.
       const explicit = POLICIES.includes(arg)
-      if (explicit) policyIndex = POLICIES.indexOf(arg)
-      else policyIndex = (policyIndex + 1) % POLICIES.length
-      const next = POLICIES[policyIndex]
-      conversation
+      if (explicit) tab.policyIndex = POLICIES.indexOf(arg)
+      else tab.policyIndex = (tab.policyIndex + 1) % POLICIES.length
+      const next = POLICIES[tab.policyIndex]
+      const ws = tab.ws
+      tab.conversation
         .ensure()
         .then((live) => {
           approval.setPolicy(live, next)
-          workspace.push('system', `审批策略 → ${next}`)
+          ws.push('system', `审批策略 → ${next}`)
         })
         .catch((error) => {
-          workspace.push('system', `审批策略切换失败：${error?.message ?? String(error)}`)
+          ws.push('system', `审批策略切换失败：${error?.message ?? String(error)}`)
         })
         .finally(() => scheduleRender())
     },
     send: (text) => {
+      const tab = tabs[active]
+      if (tab === undefined) return
+      const ws = tab.ws
+      const conv = tab.conversation
       // A read-only session has no live agent here on purpose: writing into a
       // log another process owns would corrupt it, and silently opening a new
       // session instead is the bug that lost the tab identity.
-      if (workspace.readOnly !== null) {
-        workspace.notice = `只读：这条会话被另一进程占用（${workspace.readOnly.kind}），发送被拒绝；到那边关闭它，再按 r 重连`
+      if (ws.readOnly !== null) {
+        ws.notice = `只读：这条会话被另一进程占用（${ws.readOnly.kind}），发送被拒绝；到那边关闭它，再按 r 重连`
         scheduleRender()
         return
       }
-      workspace.endStream()
-      workspace.push('user', text)
-      workspace.busy = true
+      ws.endStream()
+      const userEntry = ws.push('user', text)
+      ws.busy = true
       scheduleRender()
       // Uploads are committed before the message is appended, exactly like the
       // browser does it: a failed upload must not leave a message that claims an
       // attachment the session never received.
-      const pending = staged
-      staged = []
-      workspace.attachments = []
+      // Capture the tab/workspace/conversation now: after an await, the user
+      // may have switched tabs, and a late-bound global sent the message into
+      // the wrong session while the originating tab stayed "working" forever.
+      const pending = tab.staged
+      tab.staged = []
+      ws.attachments = []
+      const draft = userEntry.text
+      const seq = (tab.sendSeq += 1)
+      const restore = (error) => {
+        if (!tabs.includes(tab)) return
+        // A later send may already be running; only this attempt may clear
+        // "working", and only if it is still the newest attempt.
+        if (tab.sendSeq === seq) ws.busy = false
+        const at = ws.chat.indexOf(userEntry)
+        if (at >= 0) ws.chat.splice(at, 1)
+        ws.chatCursor = Math.max(0, ws.chat.length - 1)
+        // Keep anything attached while the upload was in flight.
+        tab.staged = [...pending, ...tab.staged]
+        ws.attachments = tab.staged.map((item) => `${item.name} ${humanSize(item.size)}`)
+        // Do not overwrite a draft the user started while the upload failed.
+        if (ws.input === '') ws.input = draft
+        ws.push('system', `发送失败：${error?.message ?? String(error)}`)
+        scheduleRender()
+      }
       toParts(pending, attachments)
-        .then((parts) => conversation.send(text, parts))
+        .then((parts) => {
+          if (!tabs.includes(tab)) return undefined
+          return conv.send(text, parts)
+        })
         .then(() => {
           // The first send of a fresh tab is what gives it an identity worth
-          // remembering; a restored tab already has one.
-          const tab = tabs[active]
-          if (tab !== undefined) tab.identity = identityAfterSend(tab.identity, conversation.sessionId())
+          // remembering; a restored tab already has one. Read the identity from
+          // the captured tab, never from tabs[active].
+          if (!tabs.includes(tab)) return
+          tab.identity = identityAfterSend(tab.identity, conv.sessionId())
+          persist()
         })
-        .catch((error) => {
-          workspace.busy = false
-          staged = pending
-          workspace.attachments = staged.map((item) => `${item.name} ${humanSize(item.size)}`)
-          workspace.push('system', `发送失败：${error?.message ?? String(error)}`)
-          scheduleRender()
-        })
+        .catch(restore)
     },
     /** Open a file by path, whether or not the tree is showing it. */
     edit: (path) => {
@@ -1235,22 +1319,30 @@ export async function apply(ctx) {
         scheduleRender()
         return
       }
+      const ws = workspace
+      const previous = ws.buffer
+      if (previous !== null && previous.dirty === true) {
+        ws.notice = '有未保存改动：:w 保存，:q! 强关后再打开别的文件'
+        scheduleRender()
+        return
+      }
       fs.resolve(path)
         .then((target) => {
-          workspace.beginBuffer({
+          const begun = ws.beginBuffer({
             name: path.split('/').filter(Boolean).at(-1) ?? path,
             type: 'file',
             target,
           })
+          if (begun === null) return null
           scheduleRender()
           return fs.readText(target).then((text) => {
-            workspace.fillBuffer(text)
+            ws.fillBuffer(text)
             scheduleRender()
           })
         })
         .catch((error) => {
-          workspace.buffer = null
-          workspace.notice = `无法打开：${error?.message ?? String(error)}`
+          ws.buffer = previous
+          ws.notice = `无法打开：${error?.message ?? String(error)}`
           scheduleRender()
         })
     },
@@ -1268,16 +1360,23 @@ export async function apply(ctx) {
         })
     },
     open: (node) => {
-      workspace.beginBuffer(node)
+      const ws = workspace
+      const previous = ws.buffer
+      if (previous !== null && previous.dirty === true) {
+        ws.notice = '有未保存改动：:w 保存，:q! 强关后再打开别的文件'
+        scheduleRender()
+        return
+      }
+      if (ws.beginBuffer(node) === null) return
       scheduleRender()
       fs.readText(node.target)
         .then((text) => {
-          workspace.fillBuffer(text)
+          ws.fillBuffer(text)
           scheduleRender()
         })
         .catch((error) => {
-          workspace.buffer = null
-          workspace.notice = `无法读取：${error?.message ?? String(error)}`
+          ws.buffer = previous
+          ws.notice = `无法读取：${error?.message ?? String(error)}`
           scheduleRender()
         })
     },

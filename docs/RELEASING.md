@@ -1,12 +1,12 @@
 # 发布清单
 
-这份清单只做一件事：让 `v1.0.0` 从「本地仓库」变成「可安装、可追溯的公开版本」。
+这份清单只做一件事：让 `v1.0.1` 从「本地仓库」变成「可安装、可追溯的公开版本」。
 
 ## 0. 发布前门禁
 
 ```bash
 git status --short          # 必须干净（或只有本次发布要提交的改动）
-npm test                    # 单元 7 套 + 40,550 压力用例
+npm test                    # 单元 8 套 + 40,550 压力用例
 npm run test:boot           # 需要可用的 dsh 与凭据；CI 里不跑
 npm pack --dry-run          # 只应包含 src/、README、LICENSE、cordis.patch.yml
 ```
@@ -32,8 +32,8 @@ git push -u origin main
 ## 2. 打标签并推送
 
 ```bash
-git tag -a v1.0.0 -m "dsh-clinode 1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "dsh-clinode 1.0.1"
+git push origin v1.0.1
 ```
 
 标签是 npm 发布与 GitHub Release 的唯一锚点；不要在发布后移动它。
@@ -57,12 +57,12 @@ git push origin v1.0.0
 推送标签后：
 
 ```bash
-git tag -a v1.0.0 -m "dsh-clinode 1.0.0"
-git push origin v1.0.0
+git tag -a v1.0.1 -m "dsh-clinode 1.0.1"
+git push origin v1.0.1
 ```
 
 然后到 npmjs.com 右上角头像 → **Staged Packages**
-（直接打开 <https://www.npmjs.com/staged-packages>），找到 `dsh-clinode` 的 `1.0.0`，
+（直接打开 <https://www.npmjs.com/staged-packages>），找到 `dsh-clinode` 的 `1.0.1`，
 点 **Approve** 并用 2FA 确认。
 
 命令行等价操作（会提示 OTP）：
@@ -122,8 +122,8 @@ npm publish --access public
 ## 4. GitHub Release
 
 1. Releases → Draft a new release；
-2. 选择 `v1.0.0` 标签；
-3. 从 `CHANGELOG.md` 复制 `1.0.0` 段作为说明；
+2. 选择 `v1.0.1` 标签；
+3. 从 `CHANGELOG.md` 复制 `1.0.1` 段作为说明；
 4. 可附上 `npm pack` 产物的 shasum 与大小。
 
 ## 5. 发布后验证（换一台干净环境）
@@ -152,7 +152,7 @@ npm 不允许覆盖已发布版本：
 | `npm pack --dry-run` 文件清单正确 | [ ] |
 | 版本号 / CHANGELOG 一致 | [ ] |
 | remote 与徽章链接指向真实仓库 | [ ] |
-| `v1.0.0` 标签已推送 | [ ] |
+| `v1.0.1` 标签已推送 | [ ] |
 | npm 已发布且 `npm view` 可见 | [ ] |
 | GitHub Release 已创建 | [ ] |
 | 干净环境安装并冒烟 | [ ] |

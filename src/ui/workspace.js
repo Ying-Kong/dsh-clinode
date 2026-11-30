@@ -11,6 +11,7 @@
 
 import { DEFAULT_KEYS } from '../config.js'
 import { pad, padStart, stringWidth, truncate, wrapAnsi } from '../term/width.js'
+import { sanitizeLine, sanitizeText } from '../term/sanitize.js'
 import { formatMarkdownBlocks, markMatches } from './markdown.js'
 import { SettingsPanel } from './settings-panel.js'
 
@@ -52,6 +53,72 @@ export function wrapText(text, width) {
   const rows = []
   for (const line of String(text).split('\n')) rows.push(...wrapLine(line, width))
   return rows
+}
+
+/**
+ * Index just before the code point that ends at `index`.
+ *
+ * The buffer stores JS strings, but a caret may never land between the two
+ * halves of a surrogate pair: backspace on an emoji used to leave a lone
+ * `\uD83D` in the file, which then became U+FFFD on save.
+ * @param {string} text - the line.
+ * @param {number} index - a code-unit offset.
+ * @returns {number} the start of the preceding code point.
+ */
+function prevCodePointStart(text, index) {
+  if (index <= 0) return 0
+  const low = text.charCodeAt(index - 1)
+  if (low >= 0xdc00 && low <= 0xdfff && index >= 2) {
+    const high = text.charCodeAt(index - 2)
+    if (high >= 0xd800 && high <= 0xdbff) return index - 2
+  }
+  return index - 1
+}
+
+/**
+ * Index just past the code point that starts at `index`.
+ * @param {string} text - the line.
+ * @param {number} index - a code-unit offset.
+ * @returns {number} the end of the code point.
+ */
+function nextCodePointEnd(text, index) {
+  if (index >= text.length) return text.length
+  const high = text.charCodeAt(index)
+  if (high >= 0xd800 && high <= 0xdbff && index + 1 < text.length) {
+    const low = text.charCodeAt(index + 1)
+    if (low >= 0xdc00 && low <= 0xdfff) return index + 2
+  }
+  return index + 1
+}
+
+/**
+ * Cheap render-time pass for text that is already sanitized at ingestion.
+ * Tabs are the one thing kept raw there (a code block may want them in the
+ * clipboard), so expand them here; the regex is a fast path for ordinary text.
+ * @param {string} text @returns {string}
+ */
+function renderText(text) {
+  const value = String(text ?? '')
+  return /[\t\r\x1b]/u.test(value) ? sanitizeText(value) : value
+}
+
+/**
+ * Clamp a caret to a code-point boundary in `text`.
+ * Vertical movement may carry a column into the middle of a surrogate pair on
+ * a shorter/different line; leaving it there would let the next edit split the
+ * character. @param {string} text @param {number} column @returns {number}
+ */
+function clampColumn(text, column) {
+  const limit = text.length
+  let index = Math.max(0, Math.min(limit, Number.isInteger(column) ? column : 0))
+  if (index > 0 && index < limit) {
+    const code = text.charCodeAt(index)
+    if (code >= 0xdc00 && code <= 0xdfff) {
+      const previous = text.charCodeAt(index - 1)
+      if (previous >= 0xd800 && previous <= 0xdbff) index -= 1
+    }
+  }
+  return index
 }
 
 /**
@@ -136,7 +203,11 @@ export class Workspace {
     // System entries are drawn with a `· ` prefix; several callers (turn-end
     // notes, clipboard notices) already carry one, which produced `· ·`.
     if (role === 'system' && typeof text === 'string' && text.startsWith('· ')) text = text.slice(2)
-    this.chat.push({ role, text, detail })
+    this.chat.push({
+      role,
+      text: sanitizeText(text, { tabs: false }),
+      detail: typeof detail === 'string' ? sanitizeText(detail, { tabs: false }) : detail,
+    })
     this.chatCursor = this.chat.length - 1
     this.scroll = 0
     return this.chat.at(-1)
@@ -153,16 +224,18 @@ export class Workspace {
    * @returns {object} the entry, for callers that want to inspect it.
    */
   startTool({ callId, name, summary = '', args = '' }) {
-    const label = String(name ?? 'tool')
+    const label = sanitizeText(String(name ?? 'tool'), { tabs: false })
+    const safeSummary = sanitizeText(String(summary ?? ''), { tabs: false })
+    const safeArgs = sanitizeText(String(args ?? ''), { tabs: false })
     const entry = {
       role: 'tool',
       callId: callId === undefined || callId === null ? '' : String(callId),
       name: label,
-      summary: String(summary ?? ''),
-      args: String(args ?? ''),
+      summary: safeSummary,
+      args: safeArgs,
       output: '',
-      text: `${label}${summary === '' ? '' : `  ${summary}`}`,
-      detail: String(args ?? ''),
+      text: `${label}${safeSummary === '' ? '' : `  ${safeSummary}`}`,
+      detail: safeArgs,
       streaming: true,
     }
     this.chat.push(entry)
@@ -191,8 +264,8 @@ export class Workspace {
     // Unpaired (a replayed log, or a host that dropped the id): still show it,
     // because a missing row would read as "the tool produced nothing".
     if (entry === undefined) entry = this.startTool({ callId: id, name: 'tool' })
-    entry.output = String(line ?? '')
-    entry.outputDetail = String(detail ?? '')
+    entry.output = sanitizeText(String(line ?? ''), { tabs: false })
+    entry.outputDetail = sanitizeText(String(detail ?? ''), { tabs: false })
     entry.isError = isError === true
     entry.streaming = false
     entry.text = `${entry.name}${entry.summary === '' ? '' : `  ${entry.summary}`}${entry.output === '' ? '' : `\n${entry.output}`}`
@@ -218,7 +291,8 @@ export class Workspace {
     }
     if (this.mode !== 'INSERT' || this.picker !== null || this.panel !== null || this.approval !== null) return false
     // The newline a shell appends is the paste terminator, not a blank line.
-    this.input += value.replace(/\r\n/g, '\n').replace(/\r/g, '\n').replace(/\n$/, '')
+    const clean = sanitizeText(value.replace(/\r\n/g, '\n').replace(/\r/g, '\n'), { tabs: false })
+    this.input += clean.replace(/\n$/, '')
     return true
   }
 
@@ -304,6 +378,9 @@ export class Workspace {
    * @param {{name: string, target: object}} node - the tree node.
    */
   beginBuffer(node) {
+    // Opening a file over a dirty buffer used to discard the edit silently.
+    // The caller must save or :q! first, exactly like closing one.
+    if (this.buffer !== null && this.buffer.dirty === true) return null
     this.buffer = {
       node,
       name: node.name,
@@ -330,8 +407,8 @@ export class Workspace {
 
   /** Open a file in one step (used by tests and callers that already have text). */
   openBuffer(node, text) {
-    this.beginBuffer(node)
-    return this.fillBuffer(text)
+    const begun = this.beginBuffer(node)
+    return begun === null ? null : this.fillBuffer(text)
   }
 
   /** The buffer's text, ready to write back. */
@@ -377,22 +454,24 @@ export class Workspace {
 
   /** Append streamed assistant text, opening an entry if the last is not ours. */
   appendStream(text) {
+    const clean = sanitizeText(text, { tabs: false })
     const last = this.chat.at(-1)
     if (last !== undefined && last.role === 'assistant' && last.streaming === true) {
-      last.text += text
+      last.text += clean
       return
     }
-    this.chat.push({ role: 'assistant', text, streaming: true })
+    this.chat.push({ role: 'assistant', text: clean, streaming: true })
   }
 
   /** Append reasoning text, opening one marker line per turn. */
   appendReasoning(text) {
+    const clean = sanitizeText(text, { tabs: false })
     const last = this.chat.at(-1)
     if (last !== undefined && last.role === 'reasoning' && last.streaming === true) {
-      last.text += text
+      last.text += clean
       return
     }
-    this.chat.push({ role: 'reasoning', text, streaming: true })
+    this.chat.push({ role: 'reasoning', text: clean, streaming: true })
   }
 
   /** Close the open reasoning entry, if any. */
@@ -443,14 +522,18 @@ export class Workspace {
     const mode = this.mode.padEnd(7)
     const model = this.model === '' ? '' : `  ${this.model}`
     const tabs = this.tabsLabel === '' ? '' : `  ${this.tabsLabel}`
-    lines.push(truncate(`${mode} ${this.cwd}${model}${tabs}`, columns))
+    lines.push(truncate(sanitizeLine(`${mode} ${this.cwd}${model}${tabs}`), columns))
 
-    // Body: tree rail | chat pane
+    // Body: tree rail | chat pane. The approval dialog is composed over
+    // whatever the right pane is showing (chat, buffer, picker or panel): a
+    // security decision must never be hidden behind an editor.
     const treeRows = this.renderTree(width, bodyHeight)
-    const chatRows = this.renderChat(Math.max(10, columns - width - 1), bodyHeight)
+    const chatWidth = Math.max(10, columns - width - 1)
+    let chatRows = this.renderChat(chatWidth, bodyHeight)
+    if (this.approval !== null) chatRows = this.withApprovalBox(chatRows, chatWidth, bodyHeight)
     for (let row = 0; row < bodyHeight; row += 1) {
       const left = treeRows[row] ?? pad('', width)
-      const right = pad(chatRows[row] ?? '', columns - width - 1)
+      const right = pad(chatRows[row] ?? '', chatWidth)
       lines.push(`${pad(left, width)}│${right}`)
     }
 
@@ -458,7 +541,7 @@ export class Workspace {
     // box. The tail is shown, because the caret is always at the end.
     const prompt = this.mode === 'COMMAND' ? ': ' : this.mode === 'INSERT' ? '> ' : '  '
     const pending = String(this.mode === 'COMMAND' ? this.command : this.input)
-    const pendingLines = pending.split('\n')
+    const pendingLines = pending.split('\n').map((line) => sanitizeText(line))
     const visible = pendingLines.slice(-inputRows)
     for (let row = 0; row < inputRows; row += 1) {
       const lead = row === 0 ? prompt : '  '
@@ -478,10 +561,10 @@ export class Workspace {
     // Another process holds this session's write lock: say so where the user
     // looks, not only in a one-off line that scrolls away.
     const readTag = this.readOnly === null ? '' : this.bridge === 'connected' ? ' 只读·跟随' : ' 只读'
-    const hint = this.notice !== '' ? this.notice : this.hints()
+    const hint = sanitizeLine(this.notice !== '' ? this.notice : this.hints())
     // A scroll offset you cannot see reads as "the app froze".
     const scrollTag = this.scroll > 0 ? ` ↑${String(this.scroll)}` : ''
-    const left = `${this.mode} · ${state}${modelTag}${attachTag}${autoTag}${pipeTag}${readTag}${scrollTag}`
+    const left = sanitizeLine(`${this.mode} · ${state}${modelTag}${attachTag}${autoTag}${pipeTag}${readTag}${scrollTag}`)
     const room = columns - stringWidth(left) - 1
     // A hint that does not fit used to be dropped entirely — which is how a
     // long error notice could disappear on a narrow terminal. Show as much of
@@ -510,7 +593,8 @@ export class Workspace {
       }
       const marker = node.type === 'directory' ? (node.expanded === true ? '▾' : '▸') : ' '
       const indent = ' '.repeat(node.depth * 2)
-      const text = `${indent}${marker} ${node.name}`
+      const name = sanitizeLine(node.name)
+      const text = `${indent}${marker} ${name}`
       const selected = top + index === this.cursor
       rows.push(pad(selected ? `❯${text}` : ` ${text}`, width))
     }
@@ -522,7 +606,7 @@ export class Workspace {
     const buffer = this.buffer
     const gutter = String(buffer.lines.length).length + 1
     const rows = [
-      truncate(` ${buffer.name}${buffer.dirty ? ' [+])' : ''}`.replace('[+])', '[+]'), width),
+      truncate(` ${sanitizeLine(buffer.name)}${buffer.dirty ? ' [+]' : ''}`, width),
     ]
     const body = Math.max(1, height - 2)
     const top = Math.max(0, Math.min(buffer.line - Math.floor(body / 2), Math.max(0, buffer.lines.length - body)))
@@ -534,8 +618,17 @@ export class Workspace {
       }
       const number = String(index + 1).padStart(gutter)
       const active = index === buffer.line
-      if (active) this.bufferCursor = { row: rows.length, column: gutter + 3 + Math.min(buffer.column, Math.max(0, width - gutter - 4)) }
-      rows.push(truncate(`${active ? '❯' : ' '}${number} ${buffer.lines[index]}`, width))
+      const source = buffer.lines[index]
+      if (active) {
+        // Measure the caret on the *displayed* prefix: tabs expand and escapes
+        // are stripped, so a CJK line no longer puts the caret one cell left.
+        const cells = stringWidth(sanitizeText(String(source).slice(0, buffer.column)))
+        this.bufferCursor = {
+          row: rows.length,
+          column: gutter + 3 + Math.min(cells, Math.max(0, width - gutter - 4)),
+        }
+      }
+      rows.push(truncate(`${active ? '❯' : ' '}${number} ${sanitizeText(source)}`, width))
     }
     rows.push(truncate(` ${this.mode}  ${buffer.lines.length} 行  ${buffer.dirty ? '未保存' : '已保存'}  :w 保存  :q 关闭`, width))
     return rows
@@ -546,9 +639,11 @@ export class Workspace {
     const rows = [truncate(' SESSIONS  (j/k 选择  Enter 进入  Esc 取消)', width), '']
     for (const [index, item] of this.picker.items.entries()) {
       const marker = index === this.picker.index ? '❯ ' : '  '
-      const age = item.age ?? ''
-      rows.push(`${marker}${truncate(item.title ?? item.id, Math.max(10, width - 14))}  ${age}`)
-      rows.push(`  ${truncate(item.cwd ?? '', Math.max(8, width - 4))}`)
+      const age = sanitizeLine(item.age ?? '')
+      const title = sanitizeLine(item.title ?? item.id)
+      const cwd = sanitizeLine(item.cwd ?? '')
+      rows.push(`${marker}${truncate(title, Math.max(10, width - 14))}  ${age}`)
+      rows.push(`  ${truncate(cwd, Math.max(8, width - 4))}`)
     }
     if (this.picker.items.length === 0) rows.push('  (没有历史会话)')
     return rows.slice(0, height)
@@ -560,7 +655,9 @@ export class Workspace {
     if (this.buffer !== null) return this.renderBuffer(width, height)
     if (this.picker !== null) return this.renderPicker(width, height)
     const rows = []
-    const hitQuery = this.find !== null && Array.isArray(this.find.hits) && this.find.hits.length > 0 ? this.find.query : ''
+    const hitQuery = this.find !== null && Array.isArray(this.find.hits) && this.find.hits.length > 0
+      ? sanitizeLine(this.find.query)
+      : ''
     for (const [index, entry] of this.chat.entries()) {
       const selected = this.focus === 'chat' && index === this.chatCursor
       // A block is foldable only when it actually has more to show: an empty
@@ -577,9 +674,12 @@ export class Workspace {
       // its rails, tables keep their columns, and headings keep their colour.
       // Everything is wrapped by visible cells, escapes included.
       const width8 = Math.max(8, width - stringWidth(prefix))
+      // Sanitize before Markdown: the escapes in a finished frame must all be
+      // generated here, never inherited from a model, a tool or a file.
+      const source = renderText(entry.text)
       const blocks = entry.role === 'assistant'
-        ? formatMarkdownBlocks(entry.text)
-        : [{ kind: 'text', text: entry.text, styled: entry.text }]
+        ? formatMarkdownBlocks(source)
+        : [{ kind: 'text', text: source, styled: source }]
       let first = true
       for (const block of blocks) {
         if (block.kind === 'blank' && first) continue
@@ -595,7 +695,7 @@ export class Workspace {
       }
       if (first) rows.push(`${selected ? '❯' : ' '}${prefix}`)
       if (entry.expanded === true && entry.detail !== undefined) {
-        for (const line of wrapText(entry.detail, Math.max(8, width - 6))) {
+        for (const line of wrapText(renderText(entry.detail), Math.max(8, width - 6))) {
           rows.push(`     ${line}`)
         }
       }
@@ -607,11 +707,7 @@ export class Workspace {
     const maxScroll = Math.max(0, rows.length - height)
     if (this.scroll > maxScroll) this.scroll = maxScroll
     const end = rows.length - this.scroll
-    const view = rows.slice(Math.max(0, end - height), end)
-    // A pending decision is not a line in the log: it is a modal that owns the
-    // bottom of the pane, because "y" is a keystroke away from being wrong.
-    if (this.approval !== null) return this.withApprovalBox(view, width, height)
-    return view
+    return rows.slice(Math.max(0, end - height), end)
   }
 
   /**
@@ -624,8 +720,8 @@ export class Workspace {
   withApprovalBox(view, width, height) {
     const request = this.approval.request ?? {}
     const inner = Math.max(12, width - 4)
-    const tool = String(request.toolName ?? request.tool ?? 'tool')
-    const reason = String(request.reason ?? request.description ?? '').replace(/\s+/gu, ' ')
+    const tool = sanitizeLine(String(request.toolName ?? request.tool ?? 'tool'))
+    const reason = sanitizeLine(String(request.reason ?? request.description ?? '').replace(/\s+/gu, ' '))
     const head = ` ⚑ 审批：${tool} `
     const body = reason === '' ? '' : reason
     const hint = 'y 允许一次  a 本会话允许  n 拒绝  Esc 取消'
@@ -687,14 +783,16 @@ export class Workspace {
    */
   handleKey(key, intents = {}) {
     this.notice = ''
+    // A pending approval outranks everything, including the settings panel.
+    // It used to be handled only inside handleNormalKey, so after sending a
+    // message (INSERT) `y`/`a` were typed into the draft, the request stayed
+    // pending, and Enter sent the answer characters as a message. The decision
+    // is now made before any mode, panel, picker or buffer sees the key, in the
+    // rail wrapper too. It is also painted over every pane in render(): a
+    // security decision must never be hidden behind an editor.
+    if (this.approval !== null) return this.handleApprovalKey(key, intents)
     // A modal owns the keyboard while it is open, including Esc.
     if (this.panel !== null) return this.handlePanelKey(key, intents)
-    // A pending approval outranks the mode. It used to be handled only inside
-    // handleNormalKey, so after sending a message (INSERT) `y`/`a` were typed
-    // into the draft, the request stayed pending, and Enter sent the answer
-    // characters as a message. The decision now happens before any mode sees the
-    // key, in every mode, and in the rail wrapper too.
-    if (this.approval !== null) return this.handleApprovalKey(key, intents)
     if (key === '\x1b') {
       // Esc closes the overlay before it means "back to NORMAL".
       if (this.picker !== null) {
@@ -932,20 +1030,20 @@ export class Workspace {
     const line = buffer.lines[buffer.line] ?? ''
     if (key === 'j') {
       buffer.line = Math.min(buffer.lines.length - 1, buffer.line + 1)
-      buffer.column = Math.min(buffer.column, (buffer.lines[buffer.line] ?? '').length)
+      buffer.column = clampColumn(buffer.lines[buffer.line] ?? '', buffer.column)
       return null
     }
     if (key === 'k') {
       buffer.line = Math.max(0, buffer.line - 1)
-      buffer.column = Math.min(buffer.column, (buffer.lines[buffer.line] ?? '').length)
+      buffer.column = clampColumn(buffer.lines[buffer.line] ?? '', buffer.column)
       return null
     }
     if (key === 'h') {
-      buffer.column = Math.max(0, buffer.column - 1)
+      buffer.column = prevCodePointStart(line, buffer.column)
       return null
     }
     if (key === 'l') {
-      buffer.column = Math.min(line.length, buffer.column + 1)
+      buffer.column = nextCodePointEnd(line, buffer.column)
       return null
     }
     if (key === '0') {
@@ -957,7 +1055,7 @@ export class Workspace {
       return null
     }
     if (key === 'i' || key === 'a') {
-      if (key === 'a') buffer.column = Math.min(line.length, buffer.column + 1)
+      if (key === 'a') buffer.column = nextCodePointEnd(line, buffer.column)
       this.mode = 'INSERT'
       return null
     }
@@ -970,7 +1068,8 @@ export class Workspace {
       return null
     }
     if (key === 'x' && line.length > 0 && buffer.column < line.length) {
-      buffer.lines[buffer.line] = line.slice(0, buffer.column) + line.slice(buffer.column + 1)
+      const end = nextCodePointEnd(line, buffer.column)
+      buffer.lines[buffer.line] = line.slice(0, buffer.column) + line.slice(end)
       buffer.dirty = true
       return null
     }
@@ -994,8 +1093,9 @@ export class Workspace {
     }
     if (key === '\x7f' || key === '\b') {
       if (buffer.column > 0) {
-        buffer.lines[buffer.line] = head.slice(0, -1) + tail
-        buffer.column -= 1
+        const start = prevCodePointStart(line, buffer.column)
+        buffer.lines[buffer.line] = line.slice(0, start) + tail
+        buffer.column = start
         buffer.dirty = true
       } else if (buffer.line > 0) {
         const previous = buffer.lines[buffer.line - 1] ?? ''
@@ -1007,21 +1107,21 @@ export class Workspace {
       return null
     }
     if (key === '\x1b[D') {
-      buffer.column = Math.max(0, buffer.column - 1)
+      buffer.column = prevCodePointStart(line, buffer.column)
       return null
     }
     if (key === '\x1b[C') {
-      buffer.column = Math.min(line.length, buffer.column + 1)
+      buffer.column = nextCodePointEnd(line, buffer.column)
       return null
     }
     if (key === '\x1b[A') {
       buffer.line = Math.max(0, buffer.line - 1)
-      buffer.column = Math.min(buffer.column, (buffer.lines[buffer.line] ?? '').length)
+      buffer.column = clampColumn(buffer.lines[buffer.line] ?? '', buffer.column)
       return null
     }
     if (key === '\x1b[B') {
       buffer.line = Math.min(buffer.lines.length - 1, buffer.line + 1)
-      buffer.column = Math.min(buffer.column, (buffer.lines[buffer.line] ?? '').length)
+      buffer.column = clampColumn(buffer.lines[buffer.line] ?? '', buffer.column)
       return null
     }
     if (key === '\t') {
